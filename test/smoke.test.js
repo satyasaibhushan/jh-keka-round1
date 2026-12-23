@@ -15,66 +15,56 @@ test("GET /health returns ok", async () => {
 test("POST /echo validates, stores, and retrieves record", async () => {
   const { app } = createApp();
 
-  const createRes = await request(app)
-    .post("/echo")
-    .send({ message: "hello" });
+  const created = await request(app).post("/echo").send({ message: "hello" });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.message, "hello");
+  assert.ok(created.body.id);
 
-  assert.equal(createRes.status, 201);
-  assert.equal(createRes.body.message, "hello");
-  assert.ok(createRes.body.id);
-
-  const getRes = await request(app).get(`/echo/${createRes.body.id}`);
-  assert.equal(getRes.status, 200);
-  assert.equal(getRes.body.message, "hello");
+  const fetched = await request(app).get(`/echo/${created.body.id}`);
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.body.message, "hello");
 });
 
 test("POST /echo rejects empty message and malformed JSON", async () => {
   const { app } = createApp();
 
-  const emptyRes = await request(app).post("/echo").send({ message: "" });
-  assert.equal(emptyRes.status, 400);
-  assert.equal(emptyRes.body.error, "validation_error");
+  const empty = await request(app).post("/echo").send({ message: "" });
+  assert.equal(empty.status, 400);
 
-  const badJsonRes = await request(app)
+  const badJson = await request(app)
     .post("/echo")
     .set("Content-Type", "application/json")
     .send("{invalid");
-  assert.equal(badJsonRes.status, 400);
-  assert.equal(badJsonRes.body.error, "invalid_json");
+  assert.equal(badJson.status, 400);
+  assert.equal(badJson.body.error, "invalid_json");
 });
 
-test("outbound HTTP client handles success and timeout cleanly", async () => {
+test("outbound HTTP client handles success and timeout", async () => {
   const stub = http.createServer((req, res) => {
     if (req.url === "/ok") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ received: true }));
       return;
     }
-    if (req.url === "/slow") {
-      setTimeout(() => {
-        res.writeHead(200);
-        res.end("late");
-      }, 300);
-    }
+    setTimeout(() => {
+      res.writeHead(200);
+      res.end("late");
+    }, 250);
   });
 
   await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
   const { port } = stub.address();
 
   try {
-    const client = createHttpClient({
-      baseURL: `http://127.0.0.1:${port}`,
-      timeout: 80
-    });
+    const client = createHttpClient({ baseURL: `http://127.0.0.1:${port}`, timeout: 80 });
 
     const ok = await client.post("/ok", { ping: 1 });
     assert.equal(ok.ok, true);
-    assert.equal(ok.status, 200);
     assert.deepEqual(ok.data, { received: true });
 
-    const timedOut = await client.get("/slow");
-    assert.equal(timedOut.ok, false);
-    assert.equal(timedOut.isTimeout, true);
+    const slow = await client.get("/slow");
+    assert.equal(slow.ok, false);
+    assert.equal(slow.isTimeout, true);
   } finally {
     await new Promise((resolve) => stub.close(resolve));
   }

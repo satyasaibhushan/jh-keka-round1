@@ -1,0 +1,110 @@
+{
+  "info": {
+    "name": "Keka Backend Starter",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Local smoke requests for the Express backend starter."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "lastId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "GET Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "POST Echo (Valid)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "if (body && body.id) { pm.collectionVariables.set('lastId', body.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"hello\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": ["{{baseUrl}}"],
+          "path": ["echo"]
+        }
+      }
+    },
+    {
+      "name": "GET List Echoes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": ["{{baseUrl}}"],
+          "path": ["echo"]
+        }
+      }
+    },
+    {
+      "name": "GET Echo by ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo/{{lastId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["echo", "{{lastId}}"]
+        }
+      }
+    },
+    {
+      "name": "POST Echo (Invalid - 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": ["{{baseUrl}}"],
+          "path": ["echo"]
+        }
+      }
+    }
+  ]
+}

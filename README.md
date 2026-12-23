@@ -1,6 +1,6 @@
 # Backend Service Starter (Node.js + Express)
 
-Minimal runnable Node.js service with Express, Zod validation, Axios outbound HTTP client, Pino structured logging, and a repository/service layered structure backed by in-memory storage.
+Minimal runnable Node.js service with Express, Axios outbound HTTP client, Pino logging, and an in-memory store with a DB-like async interface.
 
 ## Run
 
@@ -9,18 +9,15 @@ npm install
 npm run dev
 ```
 
-The server listens on `http://127.0.0.1:3000` (override with `PORT`).
+Listens on `http://127.0.0.1:3000` (override with `PORT`).
 
 ## Test
 
 ```bash
 npm test
-```
-
-## Smoke test with cURL
-
-With the server running in another terminal:
-
-```bash
 npm run smoke
 ```
+
+## Postman
+
+Import `postman_collection.json` into Postman (uses `{{baseUrl}}` defaulting to `http://127.0.0.1:3000`).

@@ -2,38 +2,20 @@ import crypto from "node:crypto";
 import express from "express";
 import { logger as defaultLogger } from "./logger.js";
 import { createHttpClient } from "./httpClient.js";
-import { InMemoryRepository } from "./repository.js";
-import { EchoService } from "./service.js";
-import { echoRequestSchema } from "./schemas.js";
+import { createStore } from "./store.js";
 
 export function createApp({
   logger = defaultLogger,
   httpClient = createHttpClient(),
-  repository = new InMemoryRepository()
+  store = createStore()
 } = {}) {
   const app = express();
-  const echoService = new EchoService({ repository, httpClient, logger });
-
   app.use(express.json({ limit: "1mb" }));
 
-  // Attach request ID and log every request duration + status.
   app.use((req, res, next) => {
-    const requestId = req.header("x-request-id") || crypto.randomUUID();
-    const startedAt = Date.now();
-    req.requestId = requestId;
-    res.setHeader("x-request-id", requestId);
-
+    const start = Date.now();
     res.on("finish", () => {
-      logger.info(
-        {
-          requestId,
-          method: req.method,
-          path: req.originalUrl,
-          status: res.statusCode,
-          durationMs: Date.now() - startedAt
-        },
-        "http_request"
-      );
+      logger.info({ method: req.method, path: req.originalUrl, status: res.statusCode, ms: Date.now() - start }, "request");
     });
     next();
   });
@@ -43,40 +25,37 @@ export function createApp({
   });
 
   app.post("/echo", async (req, res) => {
-    const parsed = echoRequestSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: "validation_error",
-        details: parsed.error.flatten().fieldErrors
-      });
+    const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+    if (!message) {
+      return res.status(400).json({ error: "message is required" });
     }
 
-    const record = await echoService.createEcho(parsed.data);
+    const record = await store.save({
+      id: crypto.randomUUID(),
+      message,
+      createdAt: new Date().toISOString()
+    });
     return res.status(201).json(record);
   });
 
   app.get("/echo", async (_req, res) => {
-    const items = await echoService.listEchoes();
+    const items = await store.list();
     res.json({ items, count: items.length });
   });
 
   app.get("/echo/:id", async (req, res) => {
-    const item = await echoService.getEcho(req.params.id);
-    if (!item) {
-      return res.status(404).json({ error: "not_found" });
-    }
+    const item = await store.findById(req.params.id);
+    if (!item) return res.status(404).json({ error: "not_found" });
     return res.json(item);
   });
 
-  // Catch malformed JSON and unexpected errors cleanly.
-  app.use((err, req, res, _next) => {
+  app.use((err, _req, res, _next) => {
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
       return res.status(400).json({ error: "invalid_json" });
     }
-
-    logger.error({ requestId: req.requestId, err }, "unhandled_error");
+    logger.error({ err }, "unhandled_error");
     return res.status(500).json({ error: "internal_server_error" });
   });
 
-  return { app, repository, httpClient, echoService };
+  return { app, store, httpClient };
 }
