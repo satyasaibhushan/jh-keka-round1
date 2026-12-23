@@ -1,8 +1,10 @@
-import crypto from "node:crypto";
+import crypto, { randomInt } from "node:crypto";
 import express from "express";
 import { logger as defaultLogger } from "./logger.js";
 import { createHttpClient } from "./httpClient.js";
 import { createStore } from "./store.js";
+import { callNumbers, SEVERITY_TYPES } from "./config.js";
+import { createIncident, getIncidents } from "./incidentService.js";
 
 export function createApp({
   logger = defaultLogger,
@@ -49,6 +51,40 @@ export function createApp({
     return res.json(item);
   });
 
+  app.post("/alert", async (req, res) => {
+    const { serviceId, severity, title } = req.body ?? {};
+
+    //validate request 
+    if (!Object.values(SEVERITY_TYPES).includes(severity)) {
+      return res.status(400).json({ error: "INVALID INPUT" });
+    }
+    
+    const incident = await createIncident(req.body);
+
+    return res.status(201).json(incident);
+  });
+
+  app.get("/incident", async (req, res) => {
+    res.json(await getIncidents(req.query?.status))
+  });
+
+  app.post("/exotel/v1/calls", async (req, res) => {
+    const { callNumber,message } = req.body ?? {};
+
+    //validate request 
+    if (!callNumber || !message || !Object.values(callNumbers).includes(callNumber)) {
+      return res.status(400).json({ error: "INVALID INPUT" });
+    }
+
+    //TODO: exetrnal call
+
+    return res.status(201).json({
+      "callSid": "CA-"+randomInt(10000),
+      "status": "queued"
+    });
+  });
+
+  
   app.use((err, _req, res, _next) => {
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
       return res.status(400).json({ error: "invalid_json" });
